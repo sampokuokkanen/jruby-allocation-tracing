@@ -27,6 +27,24 @@ end
 It also provides what `RUBY_DEBUG_KEEP_ALLOC_SITE=true` needs in ruby/debug. That takes a ruby/debug that runs on JRuby;
 released versions (1.11) need a C extension.
 
+### Rails
+
+Trace the actions you are interested in:
+
+```ruby
+require 'jruby/allocation_tracing'
+
+class PostsController < ApplicationController
+  around_action { |_, action| ObjectSpace.trace_object_allocations { action.call } }
+end
+```
+
+Then ask for the site of an object, in the action or in a view. Objects that a gem creates for you have a site inside
+that gem. That includes Active Record objects, even from `Post.new`.
+
+While one request is traced, so are all other threads of the process, and they slow down too. Use it in development,
+not in production.
+
 ## How it works
 
 A Java agent patches the constructors of `org.jruby.RubyBasicObject` when tracing starts and restores them when it
@@ -47,6 +65,8 @@ warnings about that. To avoid them, or where attaching is not allowed, load the 
 
     $ ./build.sh path/to/jruby.jar
     $ jruby -Ilib test/test_allocation_tracing.rb
+    $ BUNDLE_GEMFILE=test/rails/Gemfile bundle install
+    $ BUNDLE_GEMFILE=test/rails/Gemfile bundle exec jruby -Ilib test/rails/test_rails.rb
     $ java -XX:+EnableDynamicAgentLoading -Djruby.home=path/to/jruby test/Loaders.java path/to/jruby.jar lib
 
 ## License
