@@ -8,18 +8,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        jruby: [jruby-10.0, jruby-head]
+        jruby: [jruby-10.0, jruby-10.1, jruby-head]
         java: [21, 25]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+      # one jar, built with the oldest supported JRuby, has to work on all of them
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: jruby-10.0
+      - run: ./build.sh "$(jruby -e 'puts RbConfig::CONFIG["prefix"]')/lib/jruby.jar"
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.jruby }}
-      - run: ./build.sh "$(jruby -e 'puts RbConfig::CONFIG["prefix"]')/lib/jruby.jar"
       - run: jruby -Ilib test/test_allocation_tracing.rb
       - run: |
           home=$(jruby -e 'puts RbConfig::CONFIG["prefix"]')

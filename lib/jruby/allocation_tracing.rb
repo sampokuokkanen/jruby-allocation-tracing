@@ -45,6 +45,8 @@ module JRuby
         builder = java.lang.ProcessBuilder.new(
           File.join(java_home, 'bin', 'java'), '-cp', AGENT, 'allocation_tracing.Attach', pid, AGENT
         )
+        # options meant for this JVM, like a debugger port, can stop the child from starting
+        %w[JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS].each { |name| builder.environment.remove(name) }
         process = builder.redirect_error_stream(true).start
         output = process.input_stream.to_io.read
         return if process.wait_for == 0 && attached?

@@ -1,6 +1,7 @@
 require 'minitest/autorun'
 require 'open3'
 require 'rbconfig'
+require 'socket'
 require 'jruby/allocation_tracing'
 
 class TestAllocationTracing < Minitest::Test
@@ -8,8 +9,8 @@ class TestAllocationTracing < Minitest::Test
 
   def line(object) = ObjectSpace.allocation_sourceline(object)
 
-  def jruby(*options, script)
-    Open3.capture3(RbConfig.ruby, *options, "-I#{LIB}", '-rjruby/allocation_tracing', '-e', script)
+  def jruby(*options, script, env: {})
+    Open3.capture3(env, RbConfig.ruby, *options, "-I#{LIB}", '-rjruby/allocation_tracing', '-e', script)
   end
 
   def test_records_the_allocation_site
@@ -76,6 +77,14 @@ class TestAllocationTracing < Minitest::Test
     out, err, = jruby('-Xnative.enabled=false',
                       'ObjectSpace.trace_object_allocations { p ObjectSpace.allocation_sourceline(Object.new) }')
     assert_equal "1\n", out, err
+  end
+
+  def test_child_jvm_ignores_options_meant_for_this_one
+    port = TCPServer.open('127.0.0.1', 0) { |s| s.addr[1] }
+    options = "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:#{port}"
+    out, err, = jruby('ObjectSpace.trace_object_allocations { p ObjectSpace.allocation_sourceline(Object.new) }',
+                      env: { 'JAVA_TOOL_OPTIONS' => options })
+    assert_equal '1', out.lines.last&.chomp, err
   end
 
   def test_raises_when_nothing_was_patched

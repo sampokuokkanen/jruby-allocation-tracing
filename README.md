@@ -2,6 +2,18 @@
 
 `ObjectSpace.trace_object_allocations` for JRuby, without changes to JRuby.
 
+## Install
+
+It is not on rubygems.org yet. The jars are not in Git, so build the gem from a clone:
+
+    $ ./build.sh path/to/jruby.jar
+    $ jruby -S gem build jruby-allocation-tracing.gemspec
+    $ jruby -S gem install --local jruby-allocation-tracing-*.gem
+
+Build with the `jruby.jar` of JRuby 10.0. The gem then works on 10.0 and 10.1.
+
+## Use
+
     $ jruby -rjruby/allocation_tracing app.rb
 
 ```ruby
@@ -26,7 +38,7 @@ warnings about that. To avoid them, or where attaching is not allowed, load the 
 ## Limits
 
 * Needs JRuby 10 and Java 21 or newer.
-* Tracing is slow: about 8 to 10 µs for each object, mostly for finding the caller. There is no cost after it stops.
+* Tracing is slow: about 8 to 10 µs for each object, mostly for finding the caller. No cost was measurable after it stops.
 * `allocation_class_path` and `allocation_method_id` are always nil.
 * Integers, Floats and other objects JRuby creates without a runtime are not recorded.
 * It uses JRuby internals, so a new JRuby release can break it.
@@ -36,3 +48,7 @@ warnings about that. To avoid them, or where attaching is not allowed, load the 
     $ ./build.sh path/to/jruby.jar
     $ jruby -Ilib test/test_allocation_tracing.rb
     $ java -XX:+EnableDynamicAgentLoading -Djruby.home=path/to/jruby test/Loaders.java path/to/jruby.jar lib
+
+## License
+
+MIT, see [LICENSE.txt](LICENSE.txt).
