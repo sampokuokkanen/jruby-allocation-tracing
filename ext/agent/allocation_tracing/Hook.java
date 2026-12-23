@@ -14,6 +14,11 @@ import java.util.function.BiConsumer;
  * copy of JRuby in the JVM can reach it, and knows nothing about JRuby.
  */
 public final class Hook {
+    public interface Patcher extends ClassFileTransformer {
+        /** Throws unless the last transformation worked. The JVM ignores what a transformer throws. */
+        void verify() throws Exception;
+    }
+
     private record Patch(ClassFileTransformer transformer, List<BiConsumer<Object, Object>> sinks) {}
 
     private static final Map<Class<?>, Patch> PATCHES = new HashMap<>();
@@ -29,17 +34,18 @@ public final class Hook {
         for (BiConsumer<Object, Object> sink : sinks) sink.accept(runtime, object);
     }
 
-    /** Sends allocations to sink, patching target with transformer unless another sink already did. */
-    public static synchronized void start(Class<?> target, ClassFileTransformer transformer,
+    /** Sends allocations to sink, patching target with patcher unless another sink already did. */
+    public static synchronized void start(Class<?> target, Patcher patcher,
                                           BiConsumer<Object, Object> sink) throws Exception {
         Patch patch = PATCHES.get(target);
         if (patch == null) {
-            patch = new Patch(transformer, new ArrayList<>());
-            instrumentation.addTransformer(transformer, true);
+            patch = new Patch(patcher, new ArrayList<>());
+            instrumentation.addTransformer(patcher, true);
             try {
                 instrumentation.retransformClasses(target);
+                patcher.verify();
             } catch (Throwable t) {
-                instrumentation.removeTransformer(transformer);
+                instrumentation.removeTransformer(patcher);
                 throw t;
             }
             PATCHES.put(target, patch);

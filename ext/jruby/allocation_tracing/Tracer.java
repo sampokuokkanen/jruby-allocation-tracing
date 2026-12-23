@@ -9,6 +9,7 @@ import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import org.jruby.Finalizable;
 import org.jruby.Ruby;
 import org.jruby.RubyBasicObject;
 import org.jruby.runtime.ThreadContext;
@@ -44,9 +45,21 @@ public final class Tracer implements BiConsumer<Object, Object> {
     private final ConcurrentHashMap<Key, Site> sites = new ConcurrentHashMap<>();
     // looking up the caller can allocate
     private final ThreadLocal<Boolean> recording = new ThreadLocal<>();
+    // the runtime holds it weakly, so it needs this field
+    private final Finalizable atExit = this::close;
     private int depth;
 
-    public Tracer(Ruby runtime) { this.runtime = runtime; }
+    public Tracer(Ruby runtime) {
+        this.runtime = runtime;
+        runtime.addInternalFinalizer(atExit);
+    }
+
+    // the hook would keep a runtime that ended while tracing alive
+    private synchronized void close() throws Exception {
+        depth = 0;
+        Hook.stop(RubyBasicObject.class, this);
+        sites.clear();
+    }
 
     public synchronized void start() throws Exception {
         if (depth == 0) Hook.start(RubyBasicObject.class, new ConstructorPatch(RubyBasicObject.class), this);

@@ -36,6 +36,15 @@ public class Loaders {
         check("stopped", eval(r2, line), "nil");
         check("same copy still traced", eval(r3, line), "3");
         check("other copy still traced", eval(r1, line), "3");
+        Object r4 = runtime(two);
+        eval(r4, setup);
+        eval(r4, "Object.new; nil");
+        r4.getClass().getMethod("tearDown").invoke(r4);
+        var ended = new java.lang.ref.WeakReference<>(r4);
+        r4 = null;
+        for (int i = 0; i < 40 && ended.get() != null; i++) { System.gc(); Thread.sleep(50); }
+        check("runtime that ended while tracing is collected", "" + (ended.get() == null), "true");
+        check("others still traced after that", eval(r3, line), "3");
         System.exit(failed ? 1 : 0);
     }
 }

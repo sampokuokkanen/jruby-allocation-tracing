@@ -72,6 +72,22 @@ class TestAllocationTracing < Minitest::Test
     assert_equal ["1\n", ''], [out, err]
   end
 
+  def test_attaches_without_native_access
+    out, err, = jruby('-Xnative.enabled=false',
+                      'ObjectSpace.trace_object_allocations { p ObjectSpace.allocation_sourceline(Object.new) }')
+    assert_equal "1\n", out, err
+  end
+
+  def test_raises_when_nothing_was_patched
+    JRuby::AllocationTracing.tracer
+    target = java.util.ArrayList.java_class
+    patch = Java::Allocation_tracingJruby::ConstructorPatch.new(target)
+    2.times do
+      e = assert_raises(java.lang.IllegalStateException) { Java::Allocation_tracing::Hook.start(target, patch, nil) }
+      assert_match(/no constructor of java.util.ArrayList was patched/, e.message)
+    end
+  end
+
   def test_explains_what_to_do_when_attaching_is_disabled
     out, = jruby('-J-XX:+DisableAttachMechanism',
                  'begin; ObjectSpace.trace_object_allocations_start; rescue => e; puts e.message; end')

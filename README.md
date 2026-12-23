@@ -12,7 +12,8 @@ ObjectSpace.trace_object_allocations do
 end
 ```
 
-It also makes `RUBY_DEBUG_KEEP_ALLOC_SITE=true` work in ruby/debug.
+It also provides what `RUBY_DEBUG_KEEP_ALLOC_SITE=true` needs in ruby/debug. That takes a ruby/debug that runs on JRuby;
+released versions (1.11) need a C extension.
 
 ## How it works
 
@@ -25,6 +26,7 @@ warnings about that. To avoid them, or where attaching is not allowed, load the 
 ## Limits
 
 * Needs JRuby 10 and Java 21 or newer.
+* Tracing is slow: about 8 to 10 µs for each object, mostly for finding the caller. There is no cost after it stops.
 * `allocation_class_path` and `allocation_method_id` are always nil.
 * Integers, Floats and other objects JRuby creates without a runtime are not recorded.
 * It uses JRuby internals, so a new JRuby release can break it.

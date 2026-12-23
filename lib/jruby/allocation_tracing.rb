@@ -40,8 +40,10 @@ module JRuby
 
       def attach
         java_home = java.lang.System.get_property('java.home')
+        # Process.pid is made up when JRuby runs without native access
+        pid = java.lang.ProcessHandle.current.pid.to_s
         builder = java.lang.ProcessBuilder.new(
-          File.join(java_home, 'bin', 'java'), '-cp', AGENT, 'allocation_tracing.Attach', Process.pid.to_s, AGENT
+          File.join(java_home, 'bin', 'java'), '-cp', AGENT, 'allocation_tracing.Attach', pid, AGENT
         )
         process = builder.redirect_error_stream(true).start
         output = process.input_stream.to_io.read
