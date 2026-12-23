@@ -1,0 +1,26 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        jruby: [jruby-10.0, jruby-head]
+        java: [21, 25]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.jruby }}
+      - run: ./build.sh "$(jruby -e 'puts RbConfig::CONFIG["prefix"]')/lib/jruby.jar"
+      - run: jruby -Ilib test/test_allocation_tracing.rb
+      - run: |
+          home=$(jruby -e 'puts RbConfig::CONFIG["prefix"]')
+          java -XX:+EnableDynamicAgentLoading -Djruby.home="$home" test/Loaders.java "$home/lib/jruby.jar" lib

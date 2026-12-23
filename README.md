@@ -1,0 +1,36 @@
+# jruby-allocation-tracing
+
+`ObjectSpace.trace_object_allocations` for JRuby, without changes to JRuby.
+
+    $ jruby -rjruby/allocation_tracing app.rb
+
+```ruby
+ObjectSpace.trace_object_allocations do
+  o = Object.new
+  ObjectSpace.allocation_sourcefile(o) # => "app.rb"
+  ObjectSpace.allocation_sourceline(o) # => 2
+end
+```
+
+It also makes `RUBY_DEBUG_KEEP_ALLOC_SITE=true` work in ruby/debug.
+
+## How it works
+
+A Java agent patches the constructors of `org.jruby.RubyBasicObject` when tracing starts and restores them when it
+stops. The agent is loaded the first time tracing starts, by a child JVM that attaches to this one. The JVM prints
+warnings about that. To avoid them, or where attaching is not allowed, load the agent at startup:
+
+    $ jruby -J-javaagent:path/to/lib/jruby/allocation_tracing/agent.jar -rjruby/allocation_tracing app.rb
+
+## Limits
+
+* Needs JRuby 10 and Java 21 or newer.
+* `allocation_class_path` and `allocation_method_id` are always nil.
+* Integers, Floats and other objects JRuby creates without a runtime are not recorded.
+* It uses JRuby internals, so a new JRuby release can break it.
+
+## Development
+
+    $ ./build.sh path/to/jruby.jar
+    $ jruby -Ilib test/test_allocation_tracing.rb
+    $ java -XX:+EnableDynamicAgentLoading -Djruby.home=path/to/jruby test/Loaders.java path/to/jruby.jar lib
